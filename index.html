@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>미디어 스트리밍 OOP 시뮬레이션</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:#0d0f14; --bg2:#13161e; --bg3:#1a1e28;
+    --border:rgba(255,255,255,0.07); --border-hi:rgba(255,255,255,0.14);
+    --text:#e8eaf0; --muted:#6b7285;
+    --song:#f97316; --pod:#8b5cf6; --book:#06b6d4; --base:#4ade80; --adt:#fbbf24;
+    --log-bg:#090b10; --log-border:#1f2535;
+    --fh:'Syne',sans-serif; --fm:'DM Mono',monospace;
+  }
+  *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--fm);font-size:13px;min-height:100vh;display:grid;grid-template-rows:auto 1fr}
+  header{padding:18px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header h1{font-family:var(--fh);font-size:19px;font-weight:800;letter-spacing:-.5px;color:#fff}
+  .sub{font-size:10px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+  .badge-row{margin-left:auto;display:flex;gap:5px;flex-wrap:wrap}
+  .bdg{font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid;font-family:var(--fm)}
+  .bdg.s{color:var(--song);border-color:var(--song);background:rgba(249,115,22,.08)}
+  .bdg.p{color:var(--pod);border-color:var(--pod);background:rgba(139,92,246,.08)}
+  .bdg.b{color:var(--book);border-color:var(--book);background:rgba(6,182,212,.08)}
+
+  main{display:grid;grid-template-columns:310px 1fr 320px;height:calc(100vh - 59px);overflow:hidden}
+  .panel{border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden}
+  .panel:last-child{border-right:none}
+  .ph{padding:12px 15px 10px;border-bottom:1px solid var(--border);font-family:var(--fh);font-size:10px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);flex-shrink:0;display:flex;align-items:center;gap:6px;justify-content:space-between}
+  .ph-dot{width:6px;height:6px;border-radius:50%;background:currentColor}
+  .pb{flex:1;overflow-y:auto;padding:12px}
+  .pb::-webkit-scrollbar{width:3px}
+  .pb::-webkit-scrollbar-thumb{background:var(--border-hi);border-radius:2px}
+
+  /* ── UML nodes ── */
+  .unode{border:1px solid var(--border);border-radius:8px;overflow:hidden;cursor:pointer;transition:border-color .15s,transform .12s,box-shadow .15s;user-select:none;margin-bottom:0}
+  .unode:hover{transform:translateX(2px)}
+  .unode.active{box-shadow:0 0 0 1.5px var(--nc)}
+  .uh{padding:8px 11px 7px;display:flex;align-items:baseline;gap:6px}
+  .uh .kw{font-size:9px;font-style:italic;opacity:.5}
+  .uh .cn{font-family:var(--fh);font-size:12px;font-weight:700}
+  .udiv{height:1px;background:var(--border)}
+  .ubody{padding:7px 11px 9px;background:var(--bg2)}
+  /* attr section */
+  .usec-label{font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:4px 0 2px;border-bottom:1px solid var(--border);margin-bottom:3px}
+  .urow{display:flex;align-items:center;gap:5px;padding:2px 0;font-size:10px}
+  .urow .acc{font-size:9px;color:var(--muted);font-style:italic;min-width:8px}
+  .urow .nm{color:var(--text);opacity:.8;flex:1}
+  .urow .nm.dim{opacity:.45}
+  .tag{font-size:8px;padding:1px 4px;border-radius:3px;letter-spacing:.03em;white-space:nowrap}
+  .t-abs{background:rgba(251,191,36,.1);color:var(--adt)}
+  .t-ov{background:rgba(74,222,128,.12);color:var(--base)}
+  .t-inh{background:rgba(255,255,255,.05);color:var(--muted)}
+  .t-new{background:rgba(96,165,250,.12);color:#60a5fa}
+
+  /* node color themes */
+  .n-adt{border-color:rgba(251,191,36,.25)!important;--nc:var(--adt)}
+  .n-adt .uh{background:rgba(251,191,36,.06)}
+  .n-adt .uh .cn{color:var(--adt)}
+  .n-base{border-color:rgba(74,222,128,.25)!important;--nc:var(--base)}
+  .n-base .uh{background:rgba(74,222,128,.06)}
+  .n-base .uh .cn{color:var(--base)}
+  .n-song{border-color:rgba(249,115,22,.25)!important;--nc:var(--song)}
+  .n-song .uh{background:rgba(249,115,22,.06)}
+  .n-song .uh .cn{color:var(--song)}
+  .n-pod{border-color:rgba(139,92,246,.25)!important;--nc:var(--pod)}
+  .n-pod .uh{background:rgba(139,92,246,.06)}
+  .n-pod .uh .cn{color:var(--pod)}
+  .n-book{border-color:rgba(6,182,212,.25)!important;--nc:var(--book)}
+  .n-book .uh{background:rgba(6,182,212,.06)}
+  .n-book .uh .cn{color:var(--book)}
+
+  .arrow{display:flex;align-items:center;gap:7px;padding:4px 0 4px 12px;color:var(--muted);font-size:10px}
+  .arrow::before{content:'';display:block;width:1px;height:16px;background:linear-gradient(to bottom,transparent,var(--border-hi))}
+  .subrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px}
+  .subrow .uh .cn{font-size:10px}
+  .subrow .ubody{font-size:9px}
+  .subrow .urow{font-size:9px}
+
+  /* ── Instances ── */
+  .ftabs{display:flex;gap:4px;padding:9px 12px 0;flex-shrink:0}
+  .ftab{font-size:10px;padding:3px 9px;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;transition:all .12s;font-family:var(--fm)}
+  .ftab:hover{border-color:var(--border-hi);color:var(--text)}
+  .ftab.active{background:var(--bg3);border-color:var(--border-hi);color:var(--text)}
+  .ic{border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:7px;cursor:pointer;transition:border-color .15s,background .15s}
+  .ic:hover{background:var(--bg3)}
+  .ic.sel{border-color:var(--cc)!important;background:var(--bg3)}
+  .ich{padding:8px 11px 7px;display:flex;align-items:center;gap:8px}
+  .icdot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+  .ict{font-family:var(--fh);font-size:12px;font-weight:700;color:#fff;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .icl{font-size:10px;color:var(--muted)}
+  .icm{padding:0 11px 6px;display:flex;gap:9px;flex-wrap:wrap}
+  .icst{font-size:11px;color:var(--muted)}
+  .icst span{color:var(--text)}
+  .icprog{padding:0 11px 7px}
+  .pbar{height:3px;background:var(--bg3);border-radius:2px;overflow:hidden;margin-top:3px}
+  .pfill{height:100%;border-radius:2px;background:var(--book);transition:width .3s}
+  .icacts{display:flex;gap:5px;padding:0 11px 8px;flex-wrap:wrap}
+  .abtn{font-size:10px;padding:3px 8px;border-radius:5px;border:1px solid var(--border-hi);background:transparent;color:var(--text);cursor:pointer;transition:all .12s;font-family:var(--fm)}
+  .abtn:hover{background:var(--bg3);border-color:rgba(255,255,255,.25)}
+  .abtn.play:hover{background:rgba(74,222,128,.1);border-color:var(--base);color:var(--base)}
+  .abtn.stop:hover{background:rgba(239,68,68,.1);border-color:#ef4444;color:#ef4444}
+  .timer-disp{padding:0 11px 6px;font-size:10px;color:var(--base);font-weight:500}
+
+  /* ── Log ── */
+  #log-out{flex:1;overflow-y:auto;background:var(--log-bg);padding:13px;font-family:var(--fm);font-size:12px;line-height:1.6}
+  #log-out::-webkit-scrollbar{width:3px}
+  #log-out::-webkit-scrollbar-thumb{background:var(--log-border);border-radius:2px}
+  .le{margin-bottom:10px;animation:fi .2s ease}
+  @keyframes fi{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .lts{font-size:10px;color:var(--muted);margin-bottom:4px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .ltag{font-size:9px;padding:1px 5px;border-radius:3px;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+  .la-play .ltag{background:rgba(74,222,128,.1);color:var(--base)}
+  .la-info .ltag{background:rgba(255,255,255,.05);color:var(--muted)}
+  .la-like .ltag{background:rgba(249,115,22,.1);color:var(--song)}
+  .la-sub  .ltag{background:rgba(139,92,246,.1);color:var(--pod)}
+  .la-rank .ltag{background:rgba(251,191,36,.1);color:var(--adt)}
+  .la-chap .ltag,.la-bkm .ltag{background:rgba(6,182,212,.1);color:var(--book)}
+  .la-stop .ltag{background:rgba(239,68,68,.1);color:#ef4444}
+  .lcard{background:var(--bg2);border:1px solid var(--log-border);border-radius:6px;overflow:hidden}
+  .lch{padding:8px 11px;border-bottom:1px solid var(--log-border);display:flex;align-items:center;gap:8px}
+  .lcb{padding:8px 11px}
+  .lr{display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(255,255,255,.03);font-size:11px}
+  .lr:last-child{border-bottom:none}
+  .lk{color:var(--muted)}
+  .lv{color:var(--text);text-align:right;max-width:160px}
+  .ll{padding:8px 11px;font-size:12px;color:var(--text)}
+  .hl{color:var(--base)}
+  .poly-badge{font-size:9px;padding:2px 6px;border-radius:3px;background:rgba(74,222,128,.08);color:var(--base);border:1px solid rgba(74,222,128,.2);letter-spacing:.04em;flex-shrink:0}
+  .panim{display:inline-flex;align-items:center;gap:3px}
+  .bar{width:3px;border-radius:2px;background:var(--base);animation:bk .8s ease-in-out infinite}
+  .bar:nth-child(1){height:10px}.bar:nth-child(2){height:6px;animation-delay:.15s}.bar:nth-child(3){height:14px;animation-delay:.3s}
+  @keyframes bk{0%,100%{transform:scaleY(.5)}50%{transform:scaleY(1)}}
+  .log-empty{color:var(--muted);font-size:12px;text-align:center;padding-top:44px;line-height:2}
+  .note-line{margin-top:7px;padding-top:7px;border-top:1px solid var(--log-border);font-size:10px;color:var(--base)}
+  .clr-btn{font-size:10px;padding:2px 7px;border-radius:4px;border:1px solid var(--border-hi);background:transparent;color:var(--muted);cursor:pointer;font-family:var(--fm)}
+  .clr-btn:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎵 미디어 스트리밍 OOP 시뮬레이션</h1>
+  <span class="sub">자료구조 과제 2 · Polymorphism Visualizer</span>
+  <div class="badge-row">
+    <span class="bdg s">Song</span>
+    <span class="bdg p">Podcast</span>
+    <span class="bdg b">AudioBook</span>
+  </div>
+</header>
+
+<main>
+<!-- ① 상속 구조 UML (SVG 다이어그램) -->
+<div class="panel">
+  <div class="ph"><span style="display:flex;align-items:center;gap:6px"><span class="ph-dot" style="color:var(--adt)"></span>상속 구조 UML</span></div>
+  <div class="pb" id="uml-panel" style="padding:10px 8px;background:#0a0c11">
+    <svg id="uml-svg" viewBox="0 0 290 960" width="100%" style="display:block;font-family:'DM Mono',monospace">
+      <defs>
+        <!-- open triangle for extends -->
+        <marker id="ext" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+          <path d="M1 1L9 5L1 9" fill="none" stroke="#4b5563" stroke-width="1.4" stroke-linejoin="round"/>
+        </marker>
+        <!-- filled arrow for instance-of -->
+        <marker id="inst" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M1 1L9 5L1 9Z" fill="#4b5563"/>
+        </marker>
+      </defs>
+
+      <!-- ══ MediaADT ══ -->
+      <g id="node-adt" onclick="clickNode('adt')" style="cursor:pointer">
+        <!-- outer glow on hover handled by JS active class -->
+        <rect x="10" y="6" width="270" height="132" rx="7" fill="#1a1500" stroke="#b45309" stroke-width="1.2"/>
+        <!-- header -->
+        <rect x="10" y="6" width="270" height="28" rx="7" fill="#292000"/>
+        <rect x="10" y="27" width="270" height="7" fill="#292000"/>
+        <text x="145" y="23" text-anchor="middle" font-size="10" fill="#fbbf24" font-weight="700">«abstract»  MediaADT</text>
+        <!-- divider -->
+        <line x1="10" y1="34" x2="280" y2="34" stroke="#b45309" stroke-width="0.5"/>
+        <!-- attrs -->
+        <text x="18" y="46" font-size="9" fill="#6b7285">Abstract Properties</text>
+        <text x="18" y="60" font-size="9" fill="#e8eaf0">+ title: str</text>
+        <text x="160" y="60" font-size="9" fill="#b45309">@abstract</text>
+        <text x="18" y="72" font-size="9" fill="#e8eaf0">+ creator: str</text>
+        <text x="160" y="72" font-size="9" fill="#b45309">@abstract</text>
+        <text x="18" y="84" font-size="9" fill="#e8eaf0">+ duration: int</text>
+        <text x="160" y="84" font-size="9" fill="#b45309">@abstract</text>
+        <line x1="10" y1="91" x2="280" y2="91" stroke="#b45309" stroke-width="0.4" stroke-dasharray="3 2"/>
+        <text x="18" y="102" font-size="9" fill="#6b7285">Abstract Methods</text>
+        <text x="18" y="115" font-size="9" fill="#e8eaf0">+ play()  stop()  add_to_playlist()  get_info()</text>
+        <text x="18" y="128" font-size="9" fill="#b45309">@abstract  ×  4</text>
+      </g>
+
+      <!-- extends arrow: ADT → Media -->
+      <line x1="145" y1="138" x2="145" y2="158" stroke="#4b5563" stroke-width="1" marker-end="url(#ext)"/>
+      <text x="152" y="151" font-size="8" fill="#6b7285">extends</text>
+
+      <!-- ══ Media ══ -->
+      <g id="node-base" onclick="clickNode('base')" style="cursor:pointer">
+        <rect x="10" y="158" width="270" height="148" rx="7" fill="#0d1a10" stroke="#15803d" stroke-width="1.2"/>
+        <rect x="10" y="158" width="270" height="28" rx="7" fill="#142b19"/>
+        <rect x="10" y="179" width="270" height="7" fill="#142b19"/>
+        <text x="145" y="175" text-anchor="middle" font-size="10" fill="#4ade80" font-weight="700">Media  (Base Class)</text>
+        <line x1="10" y1="186" x2="280" y2="186" stroke="#15803d" stroke-width="0.5"/>
+        <!-- attrs -->
+        <text x="18" y="197" font-size="9" fill="#6b7285">Attributes</text>
+        <text x="18" y="209" font-size="9" fill="#e8eaf0">− __title  __creator  __duration  __genre</text>
+        <text x="18" y="221" font-size="9" fill="#e8eaf0">− __play_count  __like_count</text>
+        <text x="18" y="233" font-size="9" fill="#e8eaf0"># _playlists[ ]   _is_playing</text>
+        <line x1="10" y1="240" x2="280" y2="240" stroke="#15803d" stroke-width="0.4" stroke-dasharray="3 2"/>
+        <text x="18" y="251" font-size="9" fill="#6b7285">Methods (implemented)</text>
+        <text x="18" y="263" font-size="9" fill="#e8eaf0">+ play()  stop()  like()  add_to_playlist()</text>
+        <text x="18" y="275" font-size="9" fill="#e8eaf0">+ get_info()</text>
+        <text x="18" y="287" font-size="9" fill="#e8eaf0"># _format_duration()  _increment_play()</text>
+        <text x="18" y="299" font-size="9" fill="#15803d">타이머(setInterval) · 캡슐화 −/#/+</text>
+      </g>
+
+      <!-- extends arrow: Media → subclasses (3-way) -->
+      <!-- vertical stem -->
+      <line x1="145" y1="306" x2="145" y2="336" stroke="#4b5563" stroke-width="1"/>
+      <!-- horizontal bar -->
+      <line x1="55" y1="336" x2="235" y2="336" stroke="#4b5563" stroke-width="1"/>
+      <!-- left branch to Song -->
+      <line x1="55" y1="336" x2="55" y2="356" stroke="#4b5563" stroke-width="1" marker-end="url(#ext)"/>
+      <!-- center branch to Podcast -->
+      <line x1="145" y1="336" x2="145" y2="356" stroke="#4b5563" stroke-width="1" marker-end="url(#ext)"/>
+      <!-- right branch to AudioBook -->
+      <line x1="235" y1="336" x2="235" y2="356" stroke="#4b5563" stroke-width="1" marker-end="url(#ext)"/>
+      <text x="148" y="326" font-size="8" fill="#6b7285">extends</text>
+
+      <!-- ══ Song ══ -->
+      <g id="node-song" onclick="clickNode('song')" style="cursor:pointer">
+        <rect x="4" y="356" width="88" height="218" rx="6" fill="#1a0a00" stroke="#c2410c" stroke-width="1.2"/>
+        <rect x="4" y="356" width="88" height="24" rx="6" fill="#2a1200"/>
+        <rect x="4" y="372" width="88" height="8" fill="#2a1200"/>
+        <text x="48" y="371" text-anchor="middle" font-size="10" fill="#f97316" font-weight="700">Song</text>
+        <line x1="4" y1="380" x2="92" y2="380" stroke="#c2410c" stroke-width="0.5"/>
+        <text x="10" y="391" font-size="8" fill="#6b7285">Attributes</text>
+        <text x="10" y="403" font-size="8" fill="#e8eaf0">− __album</text>
+        <text x="10" y="414" font-size="8" fill="#e8eaf0">− __release_year</text>
+        <text x="10" y="425" font-size="8" fill="#e8eaf0">− __lyrics</text>
+        <text x="10" y="436" font-size="8" fill="#e8eaf0">− __chart_rank</text>
+        <line x1="4" y1="442" x2="92" y2="442" stroke="#c2410c" stroke-width="0.4" stroke-dasharray="2 2"/>
+        <text x="10" y="452" font-size="8" fill="#6b7285">Methods</text>
+        <text x="10" y="463" font-size="8" fill="#e8eaf0">+ play()</text>
+        <rect x="55" y="457" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="70" y="464" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="10" y="474" font-size="8" fill="#c2410c">  가사·앨범↑</text>
+        <text x="10" y="485" font-size="8" fill="#e8eaf0">+ get_info()</text>
+        <rect x="55" y="479" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="70" y="486" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="10" y="496" font-size="8" fill="#c2410c">  차트순위↑</text>
+        <text x="10" y="507" font-size="8" fill="#e8eaf0">+ add_to_playlist()</text>
+        <rect x="55" y="501" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="70" y="508" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="10" y="518" font-size="8" fill="#c2410c">  차트↑ 표시</text>
+        <text x="10" y="529" font-size="8" fill="#e8eaf0">+ set_chart_rank()</text>
+        <rect x="55" y="523" width="30" height="10" rx="2" fill="#0f1e36"/>
+        <text x="70" y="530" text-anchor="middle" font-size="7" fill="#60a5fa">new</text>
+        <line x1="4" y1="537" x2="92" y2="537" stroke="#c2410c" stroke-width="0.4"/>
+        <text x="10" y="547" font-size="7.5" fill="#6b7285">m1 Dynamite</text>
+        <text x="10" y="558" font-size="7.5" fill="#6b7285">m2 LOVE DIVE</text>
+        <text x="10" y="569" font-size="7.5" fill="#6b7285">m3 Blinding Lights</text>
+      </g>
+
+      <!-- ══ Podcast ══ -->
+      <g id="node-pod" onclick="clickNode('pod')" style="cursor:pointer">
+        <rect x="101" y="356" width="88" height="234" rx="6" fill="#120d1f" stroke="#6d28d9" stroke-width="1.2"/>
+        <rect x="101" y="356" width="88" height="24" rx="6" fill="#1e1535"/>
+        <rect x="101" y="372" width="88" height="8" fill="#1e1535"/>
+        <text x="145" y="371" text-anchor="middle" font-size="10" fill="#8b5cf6" font-weight="700">Podcast</text>
+        <line x1="101" y1="380" x2="189" y2="380" stroke="#6d28d9" stroke-width="0.5"/>
+        <text x="107" y="391" font-size="8" fill="#6b7285">Attributes</text>
+        <text x="107" y="403" font-size="8" fill="#e8eaf0">− __episode, __season</text>
+        <text x="107" y="414" font-size="8" fill="#e8eaf0">− __summary</text>
+        <text x="107" y="425" font-size="8" fill="#e8eaf0">− __tags[ ]</text>
+        <text x="107" y="436" font-size="8" fill="#e8eaf0">− __is_subscribed</text>
+        <line x1="101" y1="442" x2="189" y2="442" stroke="#6d28d9" stroke-width="0.4" stroke-dasharray="2 2"/>
+        <text x="107" y="452" font-size="8" fill="#6b7285">Methods</text>
+        <text x="107" y="463" font-size="8" fill="#e8eaf0">+ play()</text>
+        <rect x="152" y="457" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="167" y="464" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="107" y="474" font-size="8" fill="#6d28d9">  시즌·요약·태그↑</text>
+        <text x="107" y="485" font-size="8" fill="#e8eaf0">+ get_info()</text>
+        <rect x="152" y="479" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="167" y="486" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="107" y="496" font-size="8" fill="#6d28d9">  구독여부·태그↑</text>
+        <text x="107" y="507" font-size="8" fill="#e8eaf0">+ add_to_playlist()</text>
+        <rect x="152" y="501" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="167" y="508" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="107" y="518" font-size="8" fill="#6d28d9">  비구독 안내↑</text>
+        <text x="107" y="529" font-size="8" fill="#e8eaf0">+ subscribe()</text>
+        <rect x="152" y="523" width="30" height="10" rx="2" fill="#0f1e36"/>
+        <text x="167" y="530" text-anchor="middle" font-size="7" fill="#60a5fa">new</text>
+        <text x="107" y="540" font-size="8" fill="#6d28d9">  토글 ↔</text>
+        <line x1="101" y1="547" x2="189" y2="547" stroke="#6d28d9" stroke-width="0.4"/>
+        <text x="107" y="557" font-size="7.5" fill="#6b7285">m4 이것이 경제다</text>
+        <text x="107" y="568" font-size="7.5" fill="#6b7285">m5 테크 트렌드</text>
+      </g>
+
+      <!-- ══ AudioBook ══ -->
+      <g id="node-book" onclick="clickNode('book')" style="cursor:pointer">
+        <rect x="198" y="356" width="88" height="252" rx="6" fill="#00121a" stroke="#0e7490" stroke-width="1.2"/>
+        <rect x="198" y="356" width="88" height="24" rx="6" fill="#00202e"/>
+        <rect x="198" y="372" width="88" height="8" fill="#00202e"/>
+        <text x="242" y="371" text-anchor="middle" font-size="9.5" fill="#06b6d4" font-weight="700">AudioBook</text>
+        <line x1="198" y1="380" x2="286" y2="380" stroke="#0e7490" stroke-width="0.5"/>
+        <text x="204" y="391" font-size="8" fill="#6b7285">Attributes</text>
+        <text x="204" y="403" font-size="8" fill="#e8eaf0">− __narrator</text>
+        <text x="204" y="414" font-size="8" fill="#e8eaf0">− __total_chapters</text>
+        <text x="204" y="425" font-size="8" fill="#e8eaf0">− __current_chapter</text>
+        <text x="204" y="436" font-size="8" fill="#e8eaf0">− __publisher</text>
+        <text x="204" y="447" font-size="8" fill="#e8eaf0">− __bookmarks[ ]</text>
+        <text x="204" y="458" font-size="8" fill="#e8eaf0">− __chapter_duration</text>
+        <line x1="198" y1="464" x2="286" y2="464" stroke="#0e7490" stroke-width="0.4" stroke-dasharray="2 2"/>
+        <text x="204" y="474" font-size="8" fill="#6b7285">Methods</text>
+        <text x="204" y="485" font-size="8" fill="#e8eaf0">+ play()</text>
+        <rect x="237" y="479" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="252" y="486" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="204" y="496" font-size="8" fill="#0e7490">  챕터·낭독자↑</text>
+        <text x="204" y="507" font-size="8" fill="#e8eaf0">+ stop()</text>
+        <rect x="237" y="501" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="252" y="508" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="204" y="518" font-size="8" fill="#0e7490">  챕터초기화↑</text>
+        <text x="204" y="529" font-size="8" fill="#e8eaf0">+ get_info()</text>
+        <rect x="237" y="523" width="30" height="10" rx="2" fill="#1a2e0a"/>
+        <text x="252" y="530" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+        <text x="204" y="540" font-size="8" fill="#e8eaf0">+ next_chapter()</text>
+        <rect x="237" y="534" width="30" height="10" rx="2" fill="#0f1e36"/>
+        <text x="252" y="541" text-anchor="middle" font-size="7" fill="#60a5fa">new</text>
+        <text x="204" y="551" font-size="8" fill="#0e7490">  시간 동적감소↑</text>
+        <text x="204" y="562" font-size="8" fill="#e8eaf0">+ add_bookmark()</text>
+        <rect x="237" y="556" width="30" height="10" rx="2" fill="#0f1e36"/>
+        <text x="252" y="563" text-anchor="middle" font-size="7" fill="#60a5fa">new</text>
+        <line x1="198" y1="570" x2="286" y2="570" stroke="#0e7490" stroke-width="0.4"/>
+        <text x="204" y="580" font-size="7.5" fill="#6b7285">m6 해리포터 1</text>
+        <text x="204" y="591" font-size="7.5" fill="#6b7285">m7 사피엔스</text>
+        <text x="204" y="602" font-size="7.5" fill="#6b7285">m8 어린 왕자</text>
+      </g>
+
+      <!-- instance-of arrows (dashed) -->
+      <!-- Song → instances -->
+      <line x1="55" y1="574" x2="55" y2="646" stroke="#374151" stroke-width="0.8" stroke-dasharray="4 2" marker-end="url(#inst)"/>
+      <!-- Podcast → instances -->
+      <line x1="145" y1="590" x2="145" y2="646" stroke="#374151" stroke-width="0.8" stroke-dasharray="4 2" marker-end="url(#inst)"/>
+      <!-- AudioBook → instances -->
+      <line x1="235" y1="620" x2="235" y2="646" stroke="#374151" stroke-width="0.8" stroke-dasharray="4 2" marker-end="url(#inst)"/>
+      <text x="12" y="610" font-size="7" fill="#4b5563">instance-of</text>
+      <text x="100" y="622" font-size="7" fill="#4b5563">instance-of</text>
+      <text x="194" y="636" font-size="7" fill="#4b5563">instance-of</text>
+
+      <!-- ══ Instance cards ══ -->
+      <!-- m1 -->
+      <g onclick="doPlay('m1',null);doInfo('m1',null)" style="cursor:pointer">
+        <rect x="4" y="646" width="38" height="36" rx="4" fill="#1a0a00" stroke="#c2410c" stroke-width="1"/>
+        <text x="23" y="659" text-anchor="middle" font-size="7.5" fill="#f97316" font-weight="700">m1</text>
+        <text x="23" y="671" text-anchor="middle" font-size="6.5" fill="#9ca3af">Dynamite</text>
+      </g>
+      <!-- m2 -->
+      <g onclick="doPlay('m2',null);doInfo('m2',null)" style="cursor:pointer">
+        <rect x="46" y="646" width="38" height="36" rx="4" fill="#1a0a00" stroke="#c2410c" stroke-width="1"/>
+        <text x="65" y="659" text-anchor="middle" font-size="7.5" fill="#f97316" font-weight="700">m2</text>
+        <text x="65" y="671" text-anchor="middle" font-size="6.5" fill="#9ca3af">LOVE DIVE</text>
+      </g>
+      <!-- m3 -->
+      <g onclick="doPlay('m3',null);doInfo('m3',null)" style="cursor:pointer">
+        <rect x="4" y="688" width="80" height="36" rx="4" fill="#1a0a00" stroke="#c2410c" stroke-width="1"/>
+        <text x="44" y="701" text-anchor="middle" font-size="7.5" fill="#f97316" font-weight="700">m3</text>
+        <text x="44" y="713" text-anchor="middle" font-size="6.5" fill="#9ca3af">Blinding Lights</text>
+      </g>
+      <!-- m4 -->
+      <g onclick="doPlay('m4',null);doInfo('m4',null)" style="cursor:pointer">
+        <rect x="101" y="646" width="86" height="36" rx="4" fill="#120d1f" stroke="#6d28d9" stroke-width="1"/>
+        <text x="144" y="659" text-anchor="middle" font-size="7.5" fill="#8b5cf6" font-weight="700">m4</text>
+        <text x="144" y="671" text-anchor="middle" font-size="6.5" fill="#9ca3af">이것이 경제다</text>
+      </g>
+      <!-- m5 -->
+      <g onclick="doPlay('m5',null);doInfo('m5',null)" style="cursor:pointer">
+        <rect x="101" y="688" width="86" height="36" rx="4" fill="#120d1f" stroke="#6d28d9" stroke-width="1"/>
+        <text x="144" y="701" text-anchor="middle" font-size="7.5" fill="#8b5cf6" font-weight="700">m5</text>
+        <text x="144" y="713" text-anchor="middle" font-size="6.5" fill="#9ca3af">테크 트렌드</text>
+      </g>
+      <!-- m6 -->
+      <g onclick="doPlay('m6',null);doInfo('m6',null)" style="cursor:pointer">
+        <rect x="198" y="646" width="86" height="36" rx="4" fill="#00121a" stroke="#0e7490" stroke-width="1"/>
+        <text x="241" y="659" text-anchor="middle" font-size="7.5" fill="#06b6d4" font-weight="700">m6</text>
+        <text x="241" y="671" text-anchor="middle" font-size="6.5" fill="#9ca3af">해리포터 1</text>
+      </g>
+      <!-- m7 -->
+      <g onclick="doPlay('m7',null);doInfo('m7',null)" style="cursor:pointer">
+        <rect x="198" y="688" width="40" height="36" rx="4" fill="#00121a" stroke="#0e7490" stroke-width="1"/>
+        <text x="218" y="701" text-anchor="middle" font-size="7.5" fill="#06b6d4" font-weight="700">m7</text>
+        <text x="218" y="713" text-anchor="middle" font-size="6.5" fill="#9ca3af">사피엔스</text>
+      </g>
+      <!-- m8 -->
+      <g onclick="doPlay('m8',null);doInfo('m8',null)" style="cursor:pointer">
+        <rect x="244" y="688" width="42" height="36" rx="4" fill="#00121a" stroke="#0e7490" stroke-width="1"/>
+        <text x="265" y="701" text-anchor="middle" font-size="7.5" fill="#06b6d4" font-weight="700">m8</text>
+        <text x="265" y="713" text-anchor="middle" font-size="6.5" fill="#9ca3af">어린 왕자</text>
+      </g>
+
+      <!-- ══ Legend ══ -->
+      <rect x="4" y="740" width="282" height="82" rx="5" fill="#13161e" stroke="#1f2535" stroke-width="0.8"/>
+      <text x="12" y="753" font-size="8" fill="#6b7285" letter-spacing="1">LEGEND</text>
+      <!-- extends -->
+      <line x1="12" y1="764" x2="44" y2="764" stroke="#4b5563" stroke-width="1" marker-end="url(#ext)"/>
+      <text x="50" y="767" font-size="7.5" fill="#9ca3af">extends (상속)</text>
+      <!-- instance-of -->
+      <line x1="12" y1="778" x2="44" y2="778" stroke="#374151" stroke-width="0.8" stroke-dasharray="4 2" marker-end="url(#inst)"/>
+      <text x="50" y="781" font-size="7.5" fill="#9ca3af">instance-of (인스턴스)</text>
+      <!-- tags -->
+      <rect x="12" y="788" width="34" height="10" rx="2" fill="#1a2e0a"/>
+      <text x="29" y="795" text-anchor="middle" font-size="7" fill="#4ade80">override</text>
+      <text x="52" y="795" font-size="7.5" fill="#9ca3af">다형성 오버라이딩</text>
+      <rect x="148" y="788" width="18" height="10" rx="2" fill="#0f1e36"/>
+      <text x="157" y="795" text-anchor="middle" font-size="7" fill="#60a5fa">new</text>
+      <text x="172" y="795" font-size="7.5" fill="#9ca3af">해당 클래스 전용</text>
+      <!-- access -->
+      <text x="12" y="813" font-size="7.5" fill="#9ca3af">−  private   #  protected   +  public</text>
+      <text x="180" y="813" font-size="7" fill="#6b7285">클릭 → 메서드 호출</text>
+
+    </svg>
+  </div>
+</div>
+
+<!-- ② 인스턴스 목록 -->
+<div class="panel">
+  <div class="ph"><span style="display:flex;align-items:center;gap:6px"><span class="ph-dot" style="color:var(--text)"></span>인스턴스 (m1~m8)</span></div>
+  <div class="ftabs">
+    <button class="ftab active" data-f="all">전체</button>
+    <button class="ftab" data-f="Song">노래</button>
+    <button class="ftab" data-f="Podcast">팟캐스트</button>
+    <button class="ftab" data-f="AudioBook">오디오북</button>
+  </div>
+  <div class="pb" id="inst-list"></div>
+</div>
+
+<!-- ③ 로그 -->
+<div class="panel">
+  <div class="ph">
+    <span style="display:flex;align-items:center;gap:6px"><span class="ph-dot" style="color:var(--base)"></span>다형성 실행 로그</span>
+    <button class="clr-btn" onclick="clearLog()">지우기</button>
+  </div>
+  <div id="log-out"><div class="log-empty">← 클래스 노드를 클릭하면<br>오버라이딩 메서드가 호출됩니다</div></div>
+</div>
+</main>
+
+<script>
+// ───── 데이터 ─────
+const DATA = [
+  {id:'m1',type:'Song',title:'Dynamite',creator:'BTS',duration:200,genre:'팝',album:'BE',year:2020,lyrics:'Cause I-I-I\'m in the stars tonight',chartRank:1,playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{timeRemaining:200,timerInterval:null}},
+  {id:'m2',type:'Song',title:'LOVE DIVE',creator:'IVE',duration:175,genre:'K-POP',album:'LOVE DIVE',year:2022,lyrics:'나르시즘에 빠져봐',chartRank:3,playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{timeRemaining:175,timerInterval:null}},
+  {id:'m3',type:'Song',title:'Blinding Lights',creator:'The Weeknd',duration:200,genre:'신스팝',album:'After Hours',year:2019,lyrics:'',chartRank:null,playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{timeRemaining:200,timerInterval:null}},
+  {id:'m4',type:'Podcast',title:'이것이 경제다',creator:'홍길동 교수',duration:3600,genre:'경제',episode:12,season:2,summary:'금리 인상이 부동산 시장에 미치는 영향 분석',tags:['금리','부동산','경제'],playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{subscribed:false,timeRemaining:3600,timerInterval:null}},
+  {id:'m5',type:'Podcast',title:'테크 트렌드 2025',creator:'김개발',duration:2700,genre:'IT',episode:5,season:1,summary:'AI와 반도체 산업의 미래',tags:['AI','반도체','테크'],playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{subscribed:false,timeRemaining:2700,timerInterval:null}},
+  {id:'m6',type:'AudioBook',title:'해리포터 1',creator:'J.K. 롤링',duration:47520,genre:'판타지',narrator:'이선균',totalChapters:17,publisher:'문학수첩',playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{currentChapter:1,bookmarks:[],timeRemaining:47520,timerInterval:null,chapterDuration:Math.floor(47520/17)}},
+  {id:'m7',type:'AudioBook',title:'사피엔스',creator:'유발 하라리',duration:72000,genre:'역사',narrator:'강수진',totalChapters:20,publisher:'김영사',playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{currentChapter:1,bookmarks:[],timeRemaining:72000,timerInterval:null,chapterDuration:Math.floor(72000/20)}},
+  {id:'m8',type:'AudioBook',title:'어린 왕자',creator:'생텍쥐페리',duration:5400,genre:'문학',narrator:'박보검',totalChapters:27,publisher:'민음사',playCount:0,likeCount:0,isPlaying:false,playlists:[],extra:{currentChapter:1,bookmarks:[],timeRemaining:5400,timerInterval:null,chapterDuration:Math.floor(5400/27)}},
+];
+
+const COL   = {Song:'var(--song)',Podcast:'var(--pod)',AudioBook:'var(--book)'};
+const LABEL = {Song:'노래',Podcast:'팟캐스트',AudioBook:'오디오북'};
+
+let filter='all', selectedCard=null, playLogs={};
+
+function fmt(s){
+  if(s>=3600){const h=Math.floor(s/3600),m=Math.floor((s%3600)/60),ss=s%60;return`${h}:${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`}
+  return`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`
+}
+function now(){return new Date().toLocaleTimeString('ko-KR',{hour12:false})}
+
+// ── 인스턴스 렌더 ──
+function renderInst(){
+  const el=document.getElementById('inst-list'); el.innerHTML='';
+  (filter==='all'?DATA:DATA.filter(m=>m.type===filter)).forEach(m=>{
+    const col=COL[m.type];
+    const div=document.createElement('div');
+    div.className='ic'+(selectedCard===m.id?' sel':'');
+    div.style.setProperty('--cc',col); div.id='card-'+m.id;
+
+    let extra='';
+    if(m.type==='Song'){
+      extra=`<button class="abtn" onclick="doLike('${m.id}',event)">❤ like()</button>`
+           +`<button class="abtn" onclick="doAddPlaylist('${m.id}',event)">＋ add_to_playlist()</button>`
+           +(m.chartRank===null?`<button class="abtn" onclick="doRank('${m.id}',event)">🏆 차트</button>`:'');
+    }else if(m.type==='Podcast'){
+      extra=`<button class="abtn" onclick="doSub('${m.id}',event)">${m.extra.subscribed?'✓ 구독취소':'📻 subscribe()'}</button>`
+           +`<button class="abtn" onclick="doAddPlaylist('${m.id}',event)">＋ add_to_playlist()</button>`;
+    }else{
+      extra=`<button class="abtn" onclick="doChap('${m.id}',event)">📖 next_chapter()</button>`
+           +`<button class="abtn" onclick="doBkm('${m.id}',event)">🔖 add_bookmark()</button>`;
+    }
+
+    let prog='';
+    if(m.type==='AudioBook'){
+      // ④ 수정: currentChapter-1 기준으로 진행률 계산 (Ch.1 = 0%, Ch.17 = 94%)
+      const pct=Math.round((m.extra.currentChapter-1)/m.totalChapters*100);
+      prog=`<div class="icprog"><div style="display:flex;justify-content:space-between;font-size:10px;color:var(--muted)"><span>진행률</span><span style="color:var(--book)">${pct}% · Ch.${m.extra.currentChapter}/${m.totalChapters}</span></div><div class="pbar"><div class="pfill" style="width:${pct}%"></div></div></div>`;
+    }
+
+    let timerHtml='';
+    if(m.isPlaying&&m.extra.timeRemaining!==undefined){
+      timerHtml=`<div class="timer-disp">⏱ 재생 중: <span id="timer-${m.id}">${fmt(m.extra.timeRemaining)}</span></div>`;
+    }
+
+    div.innerHTML=`
+      <div class="ich" onclick="selectedCard='${m.id}';renderInst()">
+        <div class="icdot" style="background:${col}"></div>
+        <div class="ict">${m.title}</div>
+        <div class="icl">${LABEL[m.type]}</div>
+      </div>
+      <div class="icm">
+        <div class="icst">재생 <span>${m.playCount}</span></div>
+        <div class="icst">좋아요 <span>${m.likeCount}</span></div>
+        <div class="icst">시간 <span>${fmt(m.duration)}</span></div>
+        ${m.isPlaying?'<div class="icst"><span style="color:var(--base)">▶ 재생중</span></div>':''}
+      </div>
+      ${timerHtml}${prog}
+      <div class="icacts">
+        <button class="abtn play" onclick="doPlay('${m.id}',event)">▶ play()</button>
+        ${m.isPlaying?`<button class="abtn stop" onclick="doStop('${m.id}',event)">⏹ stop()</button>`:''}
+        <button class="abtn" onclick="doInfo('${m.id}',event)">ℹ get_info()</button>
+        ${extra}
+      </div>`;
+    el.appendChild(div);
+  });
+}
+
+document.querySelectorAll('.ftab').forEach(t=>t.addEventListener('click',()=>{
+  document.querySelectorAll('.ftab').forEach(x=>x.classList.remove('active'));
+  t.classList.add('active'); filter=t.dataset.f; renderInst();
+}));
+
+// ── 로그 ──
+const logEl=()=>document.getElementById('log-out');
+function clearLog(){logEl().innerHTML='<div class="log-empty">← 클래스 노드를 클릭하면<br>오버라이딩 메서드가 호출됩니다</div>'}
+function addLog(html,cls){
+  const out=logEl(); const em=out.querySelector('.log-empty'); if(em)em.remove();
+  const d=document.createElement('div'); d.className='le '+(cls||''); d.innerHTML=html; out.prepend(d);
+  return d;
+}
+
+// ── play() ──
+function doPlay(id,e){
+  e&&e.stopPropagation();
+  const m=DATA.find(x=>x.id===id);
+  // ⑧ 재생 중 재클릭 시 이전 play 로그 제거
+  if(playLogs[id]){playLogs[id].remove();delete playLogs[id];}
+  // ⑤ 이미 재생 중이면 playCount 중복 증가 방지
+  if(!m.isPlaying) m.playCount++;
+  m.isPlaying=true;
+  m.extra.timeRemaining=m.duration;
+  if(m.extra.timerInterval)clearInterval(m.extra.timerInterval);
+  m.extra.timerInterval=setInterval(()=>{
+    m.extra.timeRemaining--;
+    const el=document.getElementById('timer-'+id);
+    if(el)el.textContent=fmt(m.extra.timeRemaining);
+    if(m.extra.timeRemaining<=0){
+      clearInterval(m.extra.timerInterval); m.extra.timerInterval=null; m.isPlaying=false;
+      if(playLogs[id]){playLogs[id].remove();delete playLogs[id]}
+      addLog(`<div class="lts"><span>${now()}</span><span class="ltag" style="background:rgba(255,255,255,.05);color:var(--muted)">AUTO</span><span style="color:var(--base)">${m.title}</span></div>
+        <div class="lcard"><div class="ll">🔔 <span class="hl">재생 완료!</span></div></div>`,'');
+      renderInst();
+    }
+  },1000);
+  _logPlay(m);
+  playLogs[id]=logEl().firstChild; // addLog가 prepend하므로 firstChild가 방금 추가된 엘리먼트
+  renderInst();
+}
+
+function _logPlay(m){
+  const col=COL[m.type];
+  let rows=`<div class="lr"><div class="lk">제작자</div><div class="lv">${m.creator}</div></div>
+    <div class="lr"><div class="lk">재생 시간</div><div class="lv">${fmt(m.duration)}</div></div>
+    <div class="lr"><div class="lk">재생 횟수</div><div class="lv">${m.playCount}회</div></div>`;
+  let note='';
+  if(m.type==='Song'){
+    if(m.lyrics)rows+=`<div class="lr"><div class="lk">가사</div><div class="lv" style="font-style:italic">"${m.lyrics}"</div></div>`;
+    rows+=`<div class="lr"><div class="lk">앨범</div><div class="lv">${m.album} (${m.year})</div></div>`;
+    note='Song.play() → 가사 + 앨범 추가 출력';
+  }else if(m.type==='Podcast'){
+    rows+=`<div class="lr"><div class="lk">시즌/EP</div><div class="lv">S${m.season} E${m.episode}</div></div>`;
+    if(m.summary)rows+=`<div class="lr"><div class="lk">요약</div><div class="lv" style="max-width:140px">${m.summary}</div></div>`;
+    if(m.tags)rows+=`<div class="lr"><div class="lk">태그</div><div class="lv">${m.tags.map(t=>'#'+t).join(' ')}</div></div>`;
+    note='Podcast.play() → 시즌·요약·태그 추가 출력';
+  }else{
+    const pct=Math.round((m.extra.currentChapter-1)/m.totalChapters*100);
+    rows+=`<div class="lr"><div class="lk">챕터</div><div class="lv">${m.extra.currentChapter}/${m.totalChapters} (${pct}%)</div></div>`;
+    rows+=`<div class="lr"><div class="lk">낭독자</div><div class="lv">${m.narrator||'미지정'}</div></div>`;
+    note='AudioBook.play() → 챕터 진행률 + 낭독자 추가 출력';
+  }
+  addLog(`<div class="lts la-play"><span>${now()}</span><span class="ltag">play()</span><span style="color:${col}">${m.title}</span><span class="poly-badge">다형성</span></div>
+    <div class="lcard">
+      <div class="lch"><div style="width:7px;height:7px;border-radius:50%;background:${col}"></div><div style="font-family:var(--fh);font-size:13px;font-weight:700;color:#fff">${m.title}</div><div style="margin-left:auto"><div class="panim"><div class="bar"></div><div class="bar"></div><div class="bar"></div></div></div></div>
+      <div class="lcb">${rows}<div class="note-line">⟳ ${note}</div></div>
+    </div>`,'la-play');
+}
+
+// ── stop() ──
+function doStop(id,e){
+  e&&e.stopPropagation();
+  const m=DATA.find(x=>x.id===id);
+  if(m.extra.timerInterval){clearInterval(m.extra.timerInterval);m.extra.timerInterval=null}
+  m.isPlaying=false;
+  if(m.type==='AudioBook'){m.extra.currentChapter=1;m.extra.timeRemaining=m.duration}
+  if(playLogs[id]){playLogs[id].remove();delete playLogs[id]}
+  addLog(`<div class="lts la-stop"><span>${now()}</span><span class="ltag">stop()</span><span style="color:${COL[m.type]}">${m.title}</span></div>
+    <div class="lcard"><div class="ll">⏹ [${m.title}] <span class="hl">재생 중지</span>${m.type==='AudioBook'?' (챕터 초기화: Ch.1)':''}</div></div>`,'la-stop');
+  renderInst();
+}
+
+// ── get_info() ──
+function doInfo(id,e){
+  e&&e.stopPropagation();
+  const m=DATA.find(x=>x.id===id);
+  const col=COL[m.type];
+  const status=m.isPlaying?'<span style="color:var(--base)">▶ 재생중</span>':'⏹ 정지';
+  let specific='',note='';
+  if(m.type==='Song'){
+    specific=`<div class="lr"><div class="lk">앨범</div><div class="lv">${m.album} (${m.year})</div></div>
+      <div class="lr"><div class="lk">차트</div><div class="lv">${m.chartRank?m.chartRank+'위':'미집계'}</div></div>`;
+    note='Song.get_info() → 차트 순위 포함';
+  }else if(m.type==='Podcast'){
+    const sub=m.extra.subscribed?'<span style="color:var(--pod)">구독중</span>':'미구독';
+    specific=`<div class="lr"><div class="lk">시즌/EP</div><div class="lv">S${m.season} E${m.episode}</div></div>
+      <div class="lr"><div class="lk">구독</div><div class="lv">${sub}</div></div>
+      <div class="lr"><div class="lk">태그</div><div class="lv">${m.tags?m.tags.map(t=>'#'+t).join(' '):'없음'}</div></div>`;
+    note='Podcast.get_info() → 구독 여부·태그 포함';
+  }else{
+    const pct=Math.round((m.extra.currentChapter-1)/m.totalChapters*100);
+    const bm=m.extra.bookmarks.length?m.extra.bookmarks.map(b=>'Ch.'+b).join(', '):'없음';
+    specific=`<div class="lr"><div class="lk">낭독자</div><div class="lv">${m.narrator||'미지정'}</div></div>
+      <div class="lr"><div class="lk">출판사</div><div class="lv">${m.publisher||'미지정'}</div></div>
+      <div class="lr"><div class="lk">챕터</div><div class="lv">${m.extra.currentChapter}/${m.totalChapters} (${pct}%)</div></div>
+      <div class="lr"><div class="lk">북마크</div><div class="lv">${bm}</div></div>`;
+    note='AudioBook.get_info() → 챕터·북마크 포함';
+  }
+  const pl=m.playlists.length?m.playlists.join(', '):'없음';
+  addLog(`<div class="lts la-info"><span>${now()}</span><span class="ltag">get_info()</span><span style="color:${col}">${m.title}</span><span class="poly-badge">다형성</span></div>
+    <div class="lcard">
+      <div class="lch"><div style="width:7px;height:7px;border-radius:50%;background:${col}"></div><div><div style="font-family:var(--fh);font-size:12px;font-weight:700;color:#fff">${m.title}</div><div style="font-size:10px;color:var(--muted)">${LABEL[m.type]}</div></div></div>
+      <div class="lcb">
+        <div class="lr"><div class="lk">제작자</div><div class="lv">${m.creator}</div></div>
+        <div class="lr"><div class="lk">장르</div><div class="lv">${m.genre}</div></div>
+        <div class="lr"><div class="lk">재생시간</div><div class="lv">${fmt(m.duration)}</div></div>
+        <div class="lr"><div class="lk">재생횟수</div><div class="lv">${m.playCount}회</div></div>
+        <div class="lr"><div class="lk">좋아요</div><div class="lv">${m.likeCount}개</div></div>
+        ${specific}
+        <div class="lr"><div class="lk">플레이리스트</div><div class="lv">${pl}</div></div>
+        <div class="lr"><div class="lk">상태</div><div class="lv">${status}</div></div>
+        <div class="note-line">⟳ ${note}</div>
+      </div>
+    </div>`,'la-info');
+}
+
+// ── 기타 액션 ──
+function doLike(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id); m.likeCount++;
+  addLog(`<div class="lts la-like"><span>${now()}</span><span class="ltag">like()</span><span style="color:var(--song)">${m.title}</span></div>
+    <div class="lcard"><div class="ll">❤ [${m.title}] 좋아요 <span class="hl">총 ${m.likeCount}개</span></div></div>`,'la-like');
+  renderInst();
+}
+function doSub(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id);
+  m.extra.subscribed=!m.extra.subscribed;
+  addLog(`<div class="lts la-sub"><span>${now()}</span><span class="ltag">${m.extra.subscribed?'subscribe()':'unsubscribe()'}</span><span style="color:var(--pod)">${m.title}</span></div>
+    <div class="lcard"><div class="ll">📻 [${m.title}] <span class="hl">${m.extra.subscribed?'구독!':'구독 취소'}</span>${m.extra.subscribed?' 새 에피소드 알림을 받습니다':''}</div></div>`,'la-sub');
+  renderInst();
+}
+function doRank(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id);
+  const r=Math.floor(Math.random()*50)+1; m.chartRank=r;
+  addLog(`<div class="lts la-rank"><span>${now()}</span><span class="ltag">set_chart_rank()</span><span style="color:var(--song)">${m.title}</span></div>
+    <div class="lcard"><div class="ll">🏆 [${m.title}] 차트 <span class="hl">${r}위</span> 진입!</div></div>`,'la-rank');
+  renderInst();
+}
+function doChap(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id);
+  if(m.extra.currentChapter<m.totalChapters){
+    m.extra.currentChapter++;
+    m.extra.timeRemaining=m.extra.chapterDuration*(m.totalChapters-m.extra.currentChapter+1);
+    const pct=Math.round((m.extra.currentChapter-1)/m.totalChapters*100);
+    addLog(`<div class="lts la-chap"><span>${now()}</span><span class="ltag">next_chapter()</span><span style="color:var(--book)">${m.title}</span></div>
+      <div class="lcard"><div class="ll">📖 챕터 <span class="hl">${m.extra.currentChapter}</span>로 이동 (${pct}%) | 남은 시간: ${fmt(m.extra.timeRemaining)}</div></div>`,'la-chap');
+  }else{
+    addLog(`<div class="lts la-chap"><span>${now()}</span><span class="ltag">next_chapter()</span><span style="color:var(--book)">${m.title}</span></div>
+      <div class="lcard"><div class="ll">📖 <span class="hl">마지막 챕터입니다.</span></div></div>`,'la-chap');
+  }
+  renderInst();
+}
+function doBkm(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id); const ch=m.extra.currentChapter;
+  if(!m.extra.bookmarks.includes(ch)){
+    m.extra.bookmarks.push(ch);
+    addLog(`<div class="lts la-bkm"><span>${now()}</span><span class="ltag">add_bookmark()</span><span style="color:var(--book)">${m.title}</span></div>
+      <div class="lcard"><div class="ll">🔖 챕터 <span class="hl">${ch}</span> 북마크 추가</div></div>`,'la-bkm');
+  }else{
+    addLog(`<div class="lts la-bkm"><span>${now()}</span><span class="ltag">add_bookmark()</span><span style="color:var(--book)">${m.title}</span></div>
+      <div class="lcard"><div class="ll">🔖 챕터 <span class="hl">${ch}</span>는 이미 북마크되어 있습니다.</div></div>`,'la-bkm');
+  }
+}
+
+// ⑤⑥ add_to_playlist() — Song·Podcast 오버라이딩 동작
+function doAddPlaylist(id,e){
+  e&&e.stopPropagation(); const m=DATA.find(x=>x.id===id);
+  const plName = m.type==='Song' ? '내 플레이리스트' : '팟캐스트 목록';
+  if(m.playlists.includes(plName)){
+    addLog(`<div class="lts"><span>${now()}</span><span class="ltag" style="background:rgba(255,255,255,.05);color:var(--muted)">add_to_playlist()</span><span style="color:${COL[m.type]}">${m.title}</span></div>
+      <div class="lcard"><div class="ll">이미 <span class="hl">'${plName}'</span>에 있습니다.</div></div>`,'');
+    return;
+  }
+  m.playlists.push(plName);
+  let extra='';
+  if(m.type==='Song'){
+    // Song.add_to_playlist() override: 차트 순위도 함께 표시
+    const rank=m.chartRank?`<div class="lr"><div class="lk">차트 순위</div><div class="lv">${m.chartRank}위</div></div>`:'';
+    extra=`<div class="lr"><div class="lk">플레이리스트</div><div class="lv">'${plName}' 추가</div></div>${rank}
+      <div class="note-line">⟳ Song.add_to_playlist() → 차트 순위 함께 표시</div>`;
+  }else if(m.type==='Podcast'){
+    // Podcast.add_to_playlist() override: 비구독 시 안내 메시지
+    const subNote=!m.extra.subscribed
+      ?`<div class="lr"><div class="lk">안내</div><div class="lv" style="color:#f97316">구독하면 새 에피소드를 놓치지 않아요!</div></div>`:'';
+    extra=`<div class="lr"><div class="lk">플레이리스트</div><div class="lv">'${plName}' 추가</div></div>${subNote}
+      <div class="note-line">⟳ Podcast.add_to_playlist() → 비구독 시 구독 안내</div>`;
+  }
+  addLog(`<div class="lts la-play"><span>${now()}</span><span class="ltag">add_to_playlist()</span><span style="color:${COL[m.type]}">${m.title}</span><span class="poly-badge">다형성</span></div>
+    <div class="lcard"><div class="lcb">${extra}</div></div>`,'la-play');
+}
+
+// ── 클래스 노드 클릭 → 실제 오버라이딩 메서드 호출 ──
+function clickNode(key){
+  // SVG 노드 하이라이트
+  ['adt','base','song','pod','book'].forEach(k=>{
+    const g=document.getElementById('node-'+k); if(!g)return;
+    const r=g.querySelector('rect'); if(!r)return;
+    if(k===key){r.setAttribute('stroke-width','2.5');g.style.opacity='1';}
+    else{r.setAttribute('stroke-width','1.2');g.style.opacity='0.5';}
+  });
+
+  if(key==='adt'||key==='base'){
+    // MediaADT / Media: 클래스 설명 + 인터페이스 계약 표시
+    const info={
+      adt:{col:'var(--adt)',title:'MediaADT',sub:'<<abstract>> 인터페이스 — 직접 인스턴스화 불가',
+        note:'Python ABC(Abstract Base Class)로 정의된 인터페이스.\n모든 서브클래스가 반드시 구현해야 할 추상 메서드를 선언합니다.\n다형성의 계약(Contract)을 정의하는 역할.',
+        rows:[['추상 속성','title / creator / duration'],['추상 메서드','play() / stop() / add_to_playlist() / get_info()'],['직접 인스턴스화','불가 (ABC)']]},
+      base:{col:'var(--base)',title:'Media',sub:'기본 구현 클래스 — 공통 로직 제공',
+        note:'MediaADT를 상속하여 모든 추상 메서드를 구현한 기반 클래스.\nSong / Podcast / AudioBook이 이 클래스를 상속합니다.\n캡슐화: Private(__) / Protected(#) 속성으로 데이터 보호.',
+        rows:[['캡슐화','__title, __play_count (Private)'],['Protected','_playlists, _is_playing'],['play()','_is_playing=True + 타이머 시작'],['stop()','_is_playing=False + 타이머 정지'],['like()','__like_count 증가']]},
+    }[key];
+    const rowsHtml=info.rows.map(([k,v])=>`<div class="lr"><div class="lk">${k}</div><div class="lv">${v}</div></div>`).join('');
+    addLog(`<div class="lts"><span>${now()}</span><span class="ltag" style="background:rgba(255,255,255,.05);color:var(--muted)">class</span><span style="color:${info.col}">${info.title}</span></div>
+      <div class="lcard">
+        <div class="lch"><div style="width:7px;height:7px;border-radius:50%;background:${info.col}"></div><div><div style="font-family:var(--fh);font-size:13px;font-weight:700;color:${info.col}">${info.title}</div><div style="font-size:10px;color:var(--muted)">${info.sub}</div></div></div>
+        <div class="lcb"><div style="font-size:11px;color:var(--muted);line-height:1.8;white-space:pre-line;margin-bottom:8px">${info.note}</div>${rowsHtml}</div>
+      </div>`,'');
+    return;
+  }
+
+  // Song / Podcast / AudioBook → 실제 오버라이딩 메서드 호출
+  const typeMap={song:'Song',pod:'Podcast',book:'AudioBook'};
+  const type=typeMap[key];
+  const samples=DATA.filter(m=>m.type===type);
+  const m=samples[Math.floor(Math.random()*samples.length)];
+
+  doPlay(m.id, null);
+  doInfo(m.id, null);
+}
+
+renderInst();
+</script>
+</body>
+</html>
